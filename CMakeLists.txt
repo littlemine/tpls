@@ -19,6 +19,7 @@ option(ZS_ENABLE_MSHIO "Enable .msh file io" OFF)
 option(ZS_AUTO_DETECT_CUDA_ARCH "Let cmake determine target cuda architecture" ON)
 # APPLE
 option(USE_MACPORTS "Use MacPorts packages" ON)
+option(ZS_ENABLE_TRACY "Enable tracy profiler" OFF)
 
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/CMake ${CMAKE_CURRENT_SOURCE_DIR}/CMake ${CMAKE_CURRENT_BINARY_DIR})
 list(APPEND CMAKE_PREFIX_PATH ${PROJECT_SOURCE_DIR}/CMake ${CMAKE_CURRENT_SOURCE_DIR}/CMake ${CMAKE_CURRENT_BINARY_DIR})
@@ -705,3 +706,23 @@ target_compile_definitions(zsproj_deps INTERFACE -DFMT_HEADER_ONLY=1)
 # rapidjson
 # cxxopts
 # magic_enum
+
+
+if(ZS_ENABLE_TRACY)
+    message(STATUS "########### ZPC: Tracy (${ZS_ENABLE_TRACY}) #################")
+    add_subdirectory(tracy)
+    if(ZS_ENABLE_CUDA)
+        find_package(CUDAToolkit REQUIRED)
+        target_link_libraries(zsproj_deps INTERFACE CUDA::cupti)
+
+        if (ZS_ENABLE_INSTALL AND MSVC)
+            file(TO_CMAKE_PATH "$ENV{CUDA_PATH}" CUDA_PATH_FIXED)
+            # use file(GLOB ...) to extend *.dll
+            file(GLOB CUPTI_DLL "${CUDA_PATH_FIXED}/extras/CUPTI/lib64/cupti64_202*.dll")
+            message(STATUS "CUDA_PATH: $ENV{CUDA_PATH}, CUPTI_DLL: ${CUPTI_DLL}")
+            set(ZS_INSTALL_FILES ${CUPTI_DLL}) # need more test
+        endif()
+    endif()
+    target_compile_definitions(zsproj_deps INTERFACE ZS_ENABLE_TRACY=1)
+    target_link_libraries(zsproj_deps INTERFACE Tracy::TracyClient)
+endif(ZS_ENABLE_TRACY)
